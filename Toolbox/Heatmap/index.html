@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Safety Training Graph</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.0/css/bootstrap.min.css" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/plotly.js/2.24.1/plotly.min.js"></script>
+    <style>
+        body {
+            background-color: #ffffff;
+        }
+        .main-container {
+            padding: 10px;
+        }
+        .filter-section {
+            background: #ffffff;
+            padding: 10px;
+            border-radius: 10px;
+            margin-bottom: 10px;
+
+        }
+        .graph-container {
+            background: white;
+            border-radius: 5px;
+            padding: 15px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            width: 730px;
+        }
+    </style>
+</head>
+<body>
+    <div class="main-container">
+        
+        <div class="filter-section">
+            <div class="row g-2 align-items-center">
+                <div class="col-auto">
+                    <label for="siteFilter" class="form-label mb-0">Select Site:</label>
+                    <select class="form-select form-select-sm" id="siteFilter">
+                        <option value="All Sites">All Sites</option>
+                    </select>
+                </div>
+                <div class="col-auto">
+                    <label for="statusFilter" class="form-label mb-0">Session Status:</label>
+                    <select class="form-select form-select-sm" id="statusFilter">
+                        <option value="All">All Sessions</option>
+                        <option value="Completed">Completed Only</option>
+                        <option value="In Progress">In Progress Only</option>
+                        <option value="Scheduled">Scheduled Only</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <div class="graph-container">
+            <div id="heatmapContainer"></div>
+        </div>
+    </div>
+
+    <script>
+        // Sample session data
+        const sessions = [
+            {"Session_ID": "SES-001", "Site": "Gas Processing Unit (GPU)", "Department": "Safety & Compliance", "Facilitator": "Sarah", "Topic": "Fire Safety Awareness", "Date__Time": "2025-08-01T09:00:00-07:00", "Session_Started": true, "Session_Completed": true},
+            {"Session_ID": "SES-002", "Site": "Gas Processing Unit (GPU)", "Department": "Safety & Compliance", "Facilitator": "David", "Topic": "Fire Safety Awareness", "Date__Time": "2025-08-02T10:00:00-07:00", "Session_Started": true, "Session_Completed": true},
+            {"Session_ID": "SES-003", "Site": "Gas Processing Unit (GPU)", "Department": "Safety & Compliance", "Facilitator": "Sarah", "Topic": "Fire Safety Awareness", "Date__Time": "2025-08-03T11:00:00-07:00", "Session_Started": true, "Session_Completed": true},
+            {"Session_ID": "SES-004", "Site": "Gas Processing Unit (GPU)", "Department": "Safety & Compliance", "Facilitator": "Mike", "Topic": "Fire Safety Awareness", "Date__Time": "2025-08-04T14:00:00-07:00", "Session_Started": true, "Session_Completed": true},
+            {"Session_ID": "SES-019", "Site": "Gas Processing Unit (GPU)", "Department": "Production", "Facilitator": "Sarah", "Topic": "Equipment Safety", "Date__Time": "2025-08-19T13:00:00-07:00", "Session_Started": true, "Session_Completed": false},
+            {"Session_ID": "SES-028", "Site": "Offshore Platform – Rig A", "Department": "Marine Operations", "Facilitator": "Mike", "Topic": "Emergency Evacuation", "Date__Time": "2025-08-04T12:00:00-07:00", "Session_Started": true, "Session_Completed": false},
+            {"Session_ID": "SES-038", "Site": "Refinery Complex B", "Department": "Safety & Compliance", "Facilitator": "Bob", "Topic": "Emergency Evacuation", "Date__Time": "2025-08-14T09:00:00-07:00", "Session_Started": false, "Session_Completed": false},
+            {"Session_ID": "SES-039", "Site": "Pipeline Terminal C", "Department": "Marine Operations", "Facilitator": "Preethi", "Topic": "Chemical Handling", "Date__Time": "2025-08-15T09:00:00-07:00", "Session_Started": false, "Session_Completed": false}
+        ];
+
+        let currentSite = 'All Sites';
+        let currentStatus = 'All';
+
+        document.addEventListener('DOMContentLoaded', function() {
+            populateSiteFilter();
+            updateDashboard();
+            
+            document.getElementById('siteFilter').addEventListener('change', function() {
+                currentSite = this.value;
+                updateDashboard();
+            });
+            
+            document.getElementById('statusFilter').addEventListener('change', function() {
+                currentStatus = this.value;
+                updateDashboard();
+            });
+        });
+
+        function populateSiteFilter() {
+            const siteFilter = document.getElementById('siteFilter');
+            const sites = [...new Set(sessions.map(s => s.Site))];
+            sites.forEach(site => {
+                const option = document.createElement('option');
+                option.value = site;
+                option.textContent = site;
+                siteFilter.appendChild(option);
+            });
+        }
+
+        function getFilteredSessions() {
+            let filtered = sessions;
+            if (currentSite !== 'All Sites') {
+                filtered = filtered.filter(session => session.Site === currentSite);
+            }
+            if (currentStatus !== 'All') {
+                switch(currentStatus) {
+                    case 'Completed':
+                        filtered = filtered.filter(session => session.Session_Completed === true);
+                        break;
+                    case 'In Progress':
+                        filtered = filtered.filter(session => session.Session_Started === true && session.Session_Completed === false);
+                        break;
+                    case 'Scheduled':
+                        filtered = filtered.filter(session => session.Session_Started === false && session.Session_Completed === false);
+                        break;
+                }
+            }
+            return filtered;
+        }
+
+        function updateDashboard() {
+            const filteredSessions = getFilteredSessions();
+            updateHeatMap(filteredSessions);
+        }
+
+        function updateHeatMap(filteredSessions) {
+            const departments = [...new Set(filteredSessions.map(s => s.Department))].sort();
+            const topics = [...new Set(filteredSessions.map(s => s.Topic))].sort();
+            
+            const matrix = [];
+            const hoverText = [];
+            
+            departments.forEach(dept => {
+                const row = [];
+                const hoverRow = [];
+                topics.forEach(topic => {
+                    const count = filteredSessions.filter(s => 
+                        s.Department === dept && s.Topic === topic
+                    ).length;
+                    row.push(count);
+                    hoverRow.push(`<b>${dept}</b><br>${topic}<br><b>${count}</b> sessions`);
+                });
+                matrix.push(row);
+                hoverText.push(hoverRow);
+            });
+
+            const heatmapData = [{
+                z: matrix,
+                x: topics,
+                y: departments,
+                type: 'heatmap',
+                colorscale: [
+                    [0, '#ffffff'],
+                    [0.1, '#f8f9fa'],
+                    [0.2, '#e3f2fd'],
+                    [0.3, '#bbdefb'],
+                    [0.4, '#90caf9'],
+                    [0.5, '#64b5f6'],
+                    [0.6, '#42a5f5'],
+                    [0.7, '#2196f3'],
+                    [0.8, '#1e88e5'],
+                    [0.9, '#1976d2'],
+                    [1, '#0d47a1']
+                ],
+                showscale: true,
+                hovertemplate: '%{text}<extra></extra>',
+                text: hoverText,
+                colorbar: {
+                    title: {
+                        text: 'Session Count',
+                        side: 'right'
+                    },
+                    tickmode: 'linear',
+                    dtick: 1
+                }
+            }];
+
+            const layout = {
+                title: {
+                    text: `${currentSite} - ${currentStatus} Sessions`,
+                    font: { size: 16, color: '#333' }
+                },
+                xaxis: {
+                    title: {
+                        text: 'Training Topics',
+                        font: { size: 12, color: '#666' }
+                    },
+                    tickangle: -45,
+                    side: 'bottom',
+                    tickfont: { size: 10 },
+                },
+                yaxis: {
+                    title: {
+                        text: 'Departments',
+                        font: { size: 12, color: '#666' }
+                    },
+                    tickfont: { size: 10 },
+                    tickangle: -45,
+                },
+                margin: { l: 100, r: 20, t: 50, b: 100 },
+                height: 400,
+                width: 730,
+                font: { size: 11 },
+                plot_bgcolor: '#fafafa',
+                paper_bgcolor: '#ffffff'
+            };
+
+            const config = {
+                responsive: false,
+                displayModeBar: true,
+                modeBarButtonsToRemove: ['pan2d', 'lasso2d', 'select2d'],
+                displaylogo: false
+            };
+
+            Plotly.react('heatmapContainer', heatmapData, layout, config);
+        }
+    </script>
+</body>
+</html>

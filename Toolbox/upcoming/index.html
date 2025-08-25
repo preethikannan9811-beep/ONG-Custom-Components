@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Upcoming Sessions</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #ffffff;
+      padding: 20px;
+      min-height: 0px;
+    }
+
+    .session-card {
+      background: white;
+      border-radius: 16px;
+      box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+      overflow: hidden;
+      max-width: 400px;
+      margin: 0 auto;
+      border: 1px solid #e9ecef;
+    }
+
+    .card-header {
+      padding: 20px 24px 16px;
+      background: white;
+      border-bottom: 1px solid #f1f3f5;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+    }
+
+    .header-content {
+      flex: 1;
+    }
+
+    .card-title {
+      font-size: 20px;
+      font-weight: 600;
+      color: #212529;
+      margin-bottom: 4px;
+    }
+
+    .total-count {
+      font-size: 14px;
+      color: #6c757d;
+      margin-bottom: 0;
+    }
+
+    .view-all-btn {
+      background: none;
+      border: none;
+      color: #4285f4;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      padding: 0;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+
+    .view-all-btn:hover {
+      text-decoration: underline;
+    }
+
+    .card-body {
+      padding: 0;
+      max-height: 400px;
+      overflow-y: auto;
+    }
+
+    .session-item {
+      display: flex;
+      align-items: center;
+      padding: 16px 24px;
+      border-bottom: 1px solid #f1f3f5;
+      transition: background-color 0.2s ease;
+      cursor: pointer;
+    }
+
+    .session-item:hover {
+      background: #f8f9fa;
+    }
+
+    .session-item:last-child {
+      border-bottom: none;
+    }
+
+    .session-item.today {
+      background: #f0f7ff;
+      border-left: 4px solid #4285f4;
+    }
+
+    .session-item.overdue {
+      background: #ffebee;
+      border-left: 4px solid #f44336;
+    }
+
+    .date-column {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      margin-right: 16px;
+      min-width: 48px;
+    }
+
+    .month {
+      font-size: 12px;
+      color: #4285f4;
+      font-weight: 500;
+      text-transform: uppercase;
+    }
+
+    .day {
+      font-size: 20px;
+      font-weight: 600;
+      color: #4285f4;
+      line-height: 1;
+    }
+
+    .session-details {
+      flex: 1;
+    }
+
+    .session-time {
+      font-size: 16px;
+      font-weight: 600;
+      color: #212529;
+      margin-bottom: 4px;
+    }
+
+    .session-topic {
+      font-size: 14px;
+      color: #6c757d;
+      line-height: 1.3;
+    }
+
+    .session-meta {
+      font-size: 12px;
+      color: #868e96;
+      margin-top: 2px;
+    }
+
+    .status-badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 12px;
+      font-size: 11px;
+      font-weight: 500;
+      margin-left: 8px;
+    }
+
+    .status-started {
+      background: #e8f5e8;
+      color: #2d5a2d;
+    }
+
+    .status-completed {
+      background: #d4edda;
+      color: #155724;
+    }
+
+    .status-scheduled {
+      background: #fff3cd;
+      color: #856404;
+    }
+
+    .status-overdue {
+      background: #f8d7da;
+      color: #721c24;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 40px 24px;
+      color: #6c757d;
+    }
+
+    .empty-icon {
+      font-size: 48px;
+      margin-bottom: 16px;
+      opacity: 0.5;
+    }
+
+    .empty-text {
+      font-size: 16px;
+      font-weight: 500;
+      margin-bottom: 8px;
+      color: #495057;
+    }
+
+    .empty-subtext {
+      font-size: 14px;
+      color: #6c757d;
+    }
+
+    .loading-state {
+      text-align: center;
+      padding: 40px 24px;
+      color: #6c757d;
+    }
+
+    .time-indicator {
+      font-size: 11px;
+      color: #28a745;
+      font-weight: 500;
+    }
+
+    .time-indicator.overdue {
+      color: #dc3545;
+    }
+
+    @media (max-width: 480px) {
+      body {
+        padding: 12px;
+      }
+      
+      .session-card {
+        max-width: 100%;
+      }
+
+      .card-header {
+        padding: 16px 20px 12px;
+      }
+
+      .session-item {
+        padding: 12px 20px;
+      }
+
+      .date-column {
+        margin-right: 12px;
+        min-width: 40px;
+      }
+
+      .day {
+        font-size: 18px;
+      }
+
+      .session-time {
+        font-size: 15px;
+      }
+
+      .session-topic {
+        font-size: 13px;
+      }
+    }
+
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+
+    .spinner {
+      display: inline-block;
+      width: 20px;
+      height: 20px;
+      border: 2px solid #e9ecef;
+      border-top: 2px solid #007bff;
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+      margin-bottom: 16px;
+    }
+  </style>
+</head>
+<body>
+  <div class="session-card">
+    <div class="card-header">
+      <div class="header-content">
+        <div class="card-title">Upcoming sessions</div>
+        <div class="total-count" id="totalCount">Total sessions : 0</div>
+      </div>
+      <button class="view-all-btn" onclick="viewAll()">View all</button>
+    </div>
+      <script src="https://unpkg.com/@kissflow/lowcode-client-sdk@latest/dist/kfsdk.umd.js"></script>
+    <div class="card-body" id="sessionsList">
+      </div>
+  </div>
+
+  <script>
+    const now = new Date(); // Current date and time for accurate comparisons
+
+    // Sample data for a non-KissFlow context
+    const sampleSessions = [
+      {
+        id: "1",
+        date: "2025-08-22",
+        dateTime: new Date("2025-08-22T15:00:00+05:30"), // Past
+        time: "3:00 PM - 4:30 PM",
+        topic: "Emergency Response Drill",
+        facilitator: "Jane Doe",
+        site: "Site A",
+        department: "Operations",
+        status: "Scheduled"
+      },
+      {
+        id: "2",
+        date: "2025-08-22",
+        dateTime: new Date("2025-08-22T16:30:00+05:30"), // Past
+        time: "4:30 PM - 5:30 PM",
+        topic: "Toolbox Talk: Ladder Safety",
+        facilitator: "John Smith",
+        site: "Site B",
+        department: "Maintenance",
+        status: "Scheduled"
+      },
+      {
+        id: "3",
+        date: "2025-08-25",
+        dateTime: new Date("2025-08-25T10:00:00+05:30"), // Today at 10:00 AM IST (Past)
+        time: "10:00 AM - 11:00 AM",
+        topic: "Hazard Communication",
+        facilitator: "Emily White",
+        site: "Site C",
+        department: "Safety",
+        status: "Scheduled"
+      },
+      {
+        id: "4",
+        date: "2025-08-27",
+        dateTime: new Date("2025-08-27T09:00:00+05:30"), // Wednesday at 9:00 AM IST
+        time: "9:00 AM - 10:00 AM",
+        topic: "PPE and Fall Protection",
+        facilitator: "Michael Brown",
+        site: "Site A",
+        department: "Construction",
+        status: "Scheduled"
+      },
+      {
+        id: "5",
+        date: "2025-08-21",
+        dateTime: new Date("2025-08-21T11:00:00+05:30"), // Yesterday at 11:00 AM IST
+        time: "11:00 AM - 12:00 PM",
+        topic: "Completed Session",
+        facilitator: "Jessica Green",
+        site: "Site D",
+        department: "Logistics",
+        status: "Completed"
+      },
+      {
+        id: "6",
+        date: "2025-08-19",
+        dateTime: new Date("2025-08-19T10:00:00+05:30"), // A few days ago
+        time: "10:00 AM - 11:00 AM",
+        topic: "Overdue Session",
+        facilitator: "Alex Davis",
+        site: "Site A",
+        department: "HR",
+        status: "Scheduled" // This will be treated as "overdue" by the logic
+      },
+      // --- NEW DATA ADDED BELOW ---
+      {
+        id: "7",
+        date: "2025-08-25",
+        dateTime: new Date("2025-08-25T14:00:00+05:30"), // Today at 2:00 PM
+        time: "2:00 PM - 3:00 PM",
+        topic: "Fire Extinguisher Training",
+        facilitator: "David Wilson",
+        site: "Site B",
+        department: "Facilities",
+        status: "Scheduled"
+      },
+      {
+        id: "8",
+        date: "2025-08-26",
+        dateTime: new Date("2025-08-26T11:00:00+05:30"), // Tomorrow
+        time: "11:00 AM - 11:30 AM",
+        topic: "Daily Safety Huddle",
+        facilitator: "Maria Garcia",
+        site: "Warehouse",
+        department: "Logistics",
+        status: "Scheduled"
+      },
+      {
+        id: "9",
+        date: "2025-09-01",
+        dateTime: new Date("2025-09-01T15:00:00+05:30"), // Next week
+        time: "3:00 PM - 4:00 PM",
+        topic: "Working at Heights",
+        facilitator: "Chris Lee",
+        site: "Construction Zone 2",
+        department: "Construction",
+        status: "Scheduled"
+      },
+      {
+        id: "10",
+        date: "2025-09-05",
+        dateTime: new Date("2025-09-05T09:30:00+05:30"), // Later next week
+        time: "9:30 AM - 10:30 AM",
+        topic: "Chemical Handling Safety",
+        facilitator: "Sophia Martinez",
+        site: "Laboratory",
+        department: "R&D",
+        status: "Scheduled"
+      }
+    ];
+
+    function formatDate(dateStr) {
+      try {
+        const date = new Date(dateStr);
+        const month = date.toLocaleDateString('en-US', { month: 'short' });
+        const day = date.getDate();
+        
+        return { month, day };
+      } catch (e) {
+        return { month: 'Jan', day: 1 };
+      }
+    }
+
+    function getUpcomingSessions() {
+      // Logic now filters for sessions that haven't finished yet, not just today or future days.
+      return sampleSessions
+        .filter(session => {
+          try {
+            if (session.dateTime) {
+              // Show sessions that are not completed and have not ended yet
+              return session.status !== 'Completed' && session.dateTime.getTime() > now.getTime();
+            }
+            return false;
+          } catch (e) {
+            console.error('Error filtering session:', e, session);
+            return false;
+          }
+        })
+        .sort((a, b) => {
+          try {
+            return a.dateTime - b.dateTime;
+          } catch (e) {
+            return 0;
+          }
+        });
+    }
+
+    function updateSessionCount() {
+      const totalUpcoming = getUpcomingSessions().length;
+      document.getElementById('totalCount').textContent = `Total sessions : ${totalUpcoming}`;
+    }
+
+    function getStatusBadge(status) {
+      const statusClass = status.toLowerCase().replace(/\s+/g, '-');
+      return `<span class="status-badge status-${statusClass}">${status}</span>`;
+    }
+
+    function getTimeIndicator(session) {
+      if (!session.dateTime) return '';
+      
+      const timeDiff = session.dateTime - now;
+      const hoursDiff = timeDiff / (1000 * 60 * 60);
+      
+      // Only show positive time indicators for upcoming sessions
+      if (hoursDiff < 2 && hoursDiff > 0) {
+        const minutes = Math.floor(timeDiff / (1000 * 60));
+        return `<div class="time-indicator">Starting in ${minutes}m</div>`;
+      } else if (hoursDiff < 24 && hoursDiff > 0) {
+        const hours = Math.floor(hoursDiff);
+        return `<div class="time-indicator">Starting in ${hours}h</div>`;
+      }
+      
+      return '';
+    }
+
+    function getSessionItemClass(session) {
+      if (!session.dateTime) return '';
+      
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const sessionDate = new Date(session.dateTime);
+      sessionDate.setHours(0, 0, 0, 0);
+      
+      if (sessionDate.getTime() === today.getTime()) {
+        return 'today';
+      }
+      
+      return '';
+    }
+
+    function renderSessions() {
+      const upcomingSessions = getUpcomingSessions();
+      const sessionsList = document.getElementById('sessionsList');
+      
+      if (upcomingSessions.length === 0) {
+        sessionsList.innerHTML = `
+          <div class="empty-state">
+            <div class="empty-icon">📅</div>
+            <div class="empty-text">No upcoming sessions</div>
+            <div class="empty-subtext">Schedule new toolbox talks to get started</div>
+          </div>
+        `;
+      } else {
+        sessionsList.innerHTML = upcomingSessions.map(session => {
+          const { month, day } = formatDate(session.date);
+          const itemClass = getSessionItemClass(session);
+          const timeIndicator = getTimeIndicator(session);
+          
+          return `
+            <div class="session-item ${itemClass}" onclick="viewSession('${session.id}')">
+              <div class="date-column">
+                <div class="month">${month}</div>
+                <div class="day">${day}</div>
+              </div>
+              <div class="session-details">
+                <div class="session-time">${session.time}</div>
+                <div class="session-topic">${session.topic}</div>
+                <div class="session-meta">
+                  ${session.facilitator} • ${session.site} • ${session.department}
+                  ${session.status !== 'Scheduled' ? getStatusBadge(session.status) : ''}
+                </div>
+                ${timeIndicator}
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+      
+      updateSessionCount();
+    }
+
+    function viewSession(sessionId) {
+      const session = sampleSessions.find(s => s.id === sessionId);
+      if (session) {
+        const details = `
+Session: ${session.id}
+Topic: ${session.topic}
+Date: ${session.date}
+Time: ${session.time}
+Facilitator: ${session.facilitator}
+Site: ${session.site}
+Department: ${session.department}
+Status: ${session.status}
+        `;
+        alert(details.trim());
+      }
+    }
+
+    async function viewAll() {
+      if (window.kf) {
+        try {
+          const kf = await window.kf.initialize();
+          console.log('KissFlow SDK initialized successfully.');
+          await kf.app.page.openPopup("Popup_Iwek38mEGr");
+        } catch (error) {
+          console.error("Error with KissFlow SDK:", error);
+          alert("An error occurred while trying to open the popup.");
+        }
+      } else {
+        console.warn("KissFlow SDK not found. This widget might be running outside the KissFlow environment.");
+        alert("This feature is only available within KissFlow.");
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      renderSessions();
+      setInterval(renderSessions, 60000);
+    });
+  </script>
+</body>
+</html>

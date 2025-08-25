@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Safety Training Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/plotly.js/2.24.1/plotly.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+    </style>
+</head>
+<body class="bg-gray-50">
+
+    <div class="max-w-screen-2xl mx-auto p-4 lg:p-6">
+        <!-- Filter Section -->
+        <div class="bg-white p-4 rounded-lg shadow-md border border-gray-200 mb-6">
+            <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
+                <!-- Heatmap-Specific Filter moved to the front -->
+                <div>
+                    <label for="statusFilter" class="block text-gray-700 text-xs font-semibold mb-1">Session Status</label>
+                    <select id="statusFilter" class="w-full px-3 py-2 border border-gray-300 rounded-md text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <option value="All">All Sessions</option>
+                        <option value="Completed">Completed</option>
+                        <option value="In Progress">In Progress</option>
+                        <option value="Scheduled">Scheduled</option>
+                    </select>
+                </div>
+                <!-- Common Filters -->
+                <div>
+                    <label for="yearFilter" class="block text-gray-700 text-xs font-semibold mb-1">Year</label>
+                    <select id="yearFilter" class="w-full px-3 py-2 border border-gray-300 rounded-md text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500"></select>
+                </div>
+                <div>
+                    <label for="monthFilter" class="block text-gray-700 text-xs font-semibold mb-1">Month</label>
+                    <select id="monthFilter" class="w-full px-3 py-2 border border-gray-300 rounded-md text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500"></select>
+                </div>
+                <div>
+                    <label for="siteFilter" class="block text-gray-700 text-xs font-semibold mb-1">Site</label>
+                    <select id="siteFilter" class="w-full px-3 py-2 border border-gray-300 rounded-md text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500"></select>
+                </div>
+                <!-- Bar Chart-Specific Filter -->
+                <div>
+                    <label for="departmentFilter" class="block text-gray-700 text-xs font-semibold mb-1">Department</label>
+                    <select id="departmentFilter" class="w-full px-3 py-2 border border-gray-300 rounded-md text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500"></select>
+                </div>
+            </div>
+        </div>
+
+        <!-- Charts Section -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <!-- Left Chart: Heatmap -->
+            <div class="bg-white p-4 rounded-lg shadow-md border border-gray-200">
+                <div id="heatmapContainer"></div>
+            </div>
+            <!-- Right Chart: Stacked Bar Chart -->
+            <div class="bg-white p-4 rounded-lg shadow-md border border-gray-200">
+                <div class="relative h-96">
+                    <canvas id="attendanceChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- UNIFIED DATA SETUP ---
+        const sites = ["Gas Processing Unit (GPU)", "Offshore Platform – Rig A", "Refinery Complex B", "Pipeline Terminal C"];
+        const departments = ["Safety & Compliance", "Production", "Marine Operations", "Maintenance"];
+        const topics = ["Fire Safety Awareness", "Equipment Safety", "Emergency Evacuation", "Chemical Handling", "Process Safety"];
+        const shifts = ["Morning", "Afternoon", "Night"];
+        const sessions = [];
+
+        // --- Data Generation with more variability ---
+        const participationFactors = {
+            shifts: { "Morning": 1.2, "Afternoon": 1.0, "Night": 0.6 },
+            departments: { "Safety & Compliance": 1.5, "Production": 1.2, "Marine Operations": 0.9, "Maintenance": 0.7 },
+            sites: { "Gas Processing Unit (GPU)": 1.3, "Offshore Platform – Rig A": 0.8, "Refinery Complex B": 1.1, "Pipeline Terminal C": 0.9 }
+        };
+
+        sites.forEach(site => {
+            departments.forEach(department => {
+                topics.forEach(topic => {
+                    shifts.forEach(shift => {
+                        for (let year of [2024, 2025]) {
+                            for (let month = 1; month <= 12; month++) {
+                                for (let i = 0; i < Math.floor(Math.random() * 3) + 1; i++) {
+                                    const sessionDate = new Date(year, month - 1, Math.floor(Math.random() * 28) + 1);
+                                    let sessionStarted = true, sessionCompleted = true;
+                                    const randomStatus = Math.random();
+                                    if (randomStatus < 0.2) {
+                                        sessionStarted = false; sessionCompleted = false;
+                                    } else if (randomStatus < 0.5) {
+                                        sessionCompleted = false;
+                                    }
+                                    
+                                    const baseParticipants = Math.random() * 15 + 10;
+                                    const shiftFactor = participationFactors.shifts[shift] || 1;
+                                    const deptFactor = participationFactors.departments[department] || 1;
+                                    const siteFactor = participationFactors.sites[site] || 1;
+                                    const participants = Math.floor(baseParticipants * shiftFactor * deptFactor * siteFactor);
+
+                                    sessions.push({
+                                        Site: site, Department: department, Topic: topic, Shift: shift, Date: sessionDate,
+                                        Participants: participants,
+                                        Session_Started: sessionStarted, Session_Completed: sessionCompleted
+                                    });
+                                }
+                            }
+                        }
+                    });
+                });
+            });
+        });
+
+        // --- GLOBAL STATE & CHART INSTANCES ---
+        let attendanceChart;
+        const filterState = { year: 'All', month: 'All', site: 'All', status: 'All', department: 'All' };
+
+        // --- INITIALIZATION ---
+        document.addEventListener('DOMContentLoaded', function() {
+            populateFilters();
+            setupEventListeners();
+            updateDashboard();
+        });
+
+        // --- FILTER POPULATION & EVENT LISTENERS ---
+        function populateFilters() {
+            const yearFilter = document.getElementById('yearFilter');
+            const monthFilter = document.getElementById('monthFilter');
+            const siteFilter = document.getElementById('siteFilter');
+            const departmentFilter = document.getElementById('departmentFilter');
+
+            const years = [...new Set(sessions.map(s => s.Date.getFullYear()))];
+            yearFilter.innerHTML = '<option value="All">All Years</option>';
+            years.sort().forEach(y => yearFilter.innerHTML += `<option value="${y}">${y}</option>`);
+            
+            monthFilter.innerHTML = '<option value="All">All Months</option>';
+            const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+            monthNames.forEach((m, i) => monthFilter.innerHTML += `<option value="${i+1}">${m}</option>`);
+
+            siteFilter.innerHTML = '<option value="All">All Sites</option>';
+            sites.sort().forEach(s => siteFilter.innerHTML += `<option value="${s}">${s}</option>`);
+
+            departmentFilter.innerHTML = '<option value="All">All Departments</option>';
+            departments.sort().forEach(d => departmentFilter.innerHTML += `<option value="${d}">${d}</option>`);
+        }
+        
+        function setupEventListeners() {
+            document.getElementById('yearFilter').addEventListener('change', (e) => { filterState.year = e.target.value; updateDashboard(); });
+            document.getElementById('monthFilter').addEventListener('change', (e) => { filterState.month = e.target.value; updateDashboard(); });
+            document.getElementById('siteFilter').addEventListener('change', (e) => { filterState.site = e.target.value; updateDashboard(); });
+            document.getElementById('statusFilter').addEventListener('change', (e) => { filterState.status = e.target.value; updateDashboard(); });
+            document.getElementById('departmentFilter').addEventListener('change', (e) => { filterState.department = e.target.value; updateDashboard(); });
+        }
+        
+        // --- DASHBOARD UPDATE LOGIC ---
+        function updateDashboard() {
+            const filteredData = getFilteredData();
+            updateHeatMap(filteredData);
+            renderBarChart(filteredData);
+        }
+
+        // --- DATA FILTERING FUNCTION ---
+        function getFilteredData() {
+            return sessions.filter(session => {
+                const yearMatch = filterState.year === 'All' || session.Date.getFullYear() == filterState.year;
+                const monthMatch = filterState.month === 'All' || (session.Date.getMonth() + 1) == filterState.month;
+                const siteMatch = filterState.site === 'All' || session.Site === filterState.site;
+                
+                let statusMatch = true;
+                if (filterState.status !== 'All') {
+                    switch(filterState.status) {
+                        case 'Completed': statusMatch = session.Session_Completed === true; break;
+                        case 'In Progress': statusMatch = session.Session_Started === true && session.Session_Completed === false; break;
+                        case 'Scheduled': statusMatch = session.Session_Started === false && session.Session_Completed === false; break;
+                    }
+                }
+                return yearMatch && monthMatch && siteMatch && statusMatch;
+            });
+        }
+        
+        // --- CHART RENDERING FUNCTIONS ---
+        
+        // 1. Heatmap (Plotly)
+        function updateHeatMap(filteredSessions) {
+            const relevantDepartments = [...new Set(filteredSessions.map(s => s.Department))].sort();
+            const relevantTopics = [...new Set(filteredSessions.map(s => s.Topic))].sort();
+            
+            const matrix = relevantDepartments.map(dept => 
+                relevantTopics.map(topic => 
+                    filteredSessions.filter(s => s.Department === dept && s.Topic === topic).length
+                )
+            );
+            
+            const hoverText = relevantDepartments.map(dept => 
+                relevantTopics.map(topic => {
+                    const count = filteredSessions.filter(s => s.Department === dept && s.Topic === topic).length;
+                    return `<b>${dept}</b><br>${topic}<br><b>${count}</b> sessions`;
+                })
+            );
+
+            const heatmapData = [{
+                z: matrix, x: relevantTopics, y: relevantDepartments, type: 'heatmap',
+                colorscale: [
+                    [0, '#ffffff'], [0.1, '#f8f9fa'], [0.2, '#e3f2fd'], [0.3, '#bbdefb'], [0.4, '#90caf9'], 
+                    [0.5, '#64b5f6'], [0.6, '#42a5f5'], [0.7, '#2196f3'], [0.8, '#1e88e5'], [0.9, '#1976d2'], [1, '#0d47a1']
+                ],
+                showscale: true, hovertemplate: '%{text}<extra></extra>', text: hoverText,
+                colorbar: {
+                    title: { text: 'Sessions', side: 'right' },
+                    tickmode: 'auto', nticks: 10
+                }
+            }];
+
+            const layout = {
+                title: { 
+                    text: '<b>Training Sessions by Department & Topic</b>', 
+                    font: { size: 18, color: '#333' },
+                    x: 0, xanchor: 'left'
+                },
+                xaxis: { tickangle: -45, side: 'bottom', tickfont: { size: 10 } },
+                yaxis: { tickfont: { size: 10 }, automargin: true },
+                margin: { l: 150, r: 20, t: 50, b: 100 },
+                font: { family: 'Inter, sans-serif', size: 11 }, // Set base font for the chart
+                plot_bgcolor: '#fafafa', paper_bgcolor: '#ffffff', autosize: true
+            };
+
+            Plotly.react('heatmapContainer', heatmapData, layout, { responsive: true, displaylogo: false });
+        }
+
+        // 2. Stacked Bar Chart (Chart.js)
+        function renderBarChart(filteredData) {
+            const barChartData = filteredData.filter(d => filterState.department === 'All' || d.Department === filterState.department);
+            const colorPalette = ["#8B5CF6", "#10B981", "#F59E0B", "#3B82F6", "#EF4444", "#14B8A6"];
+            const ctx = document.getElementById('attendanceChart').getContext('2d');
+
+            const deptMap = {};
+            barChartData.forEach(d => {
+                if (!deptMap[d.Department]) deptMap[d.Department] = { Morning: 0, Afternoon: 0, Night: 0 };
+                deptMap[d.Department][d.Shift] += d.Participants;
+            });
+
+            const chartDepartments = Object.keys(deptMap).sort();
+            const datasets = chartDepartments.map((dept, i) => ({
+                label: dept,
+                data: shifts.map(shift => deptMap[dept][shift]),
+                backgroundColor: colorPalette[i % colorPalette.length]
+            }));
+
+            if (attendanceChart) {
+                attendanceChart.data.labels = shifts;
+                attendanceChart.data.datasets = datasets;
+                attendanceChart.update();
+            } else {
+                attendanceChart = new Chart(ctx, {
+                    type: 'bar',
+                    data: { labels: shifts, datasets: datasets },
+                    options: {
+                        responsive: true, maintainAspectRatio: false,
+                        layout: {
+                            padding: {
+                                top: 5
+                            }
+                        },
+                        plugins: {
+                            title: { 
+                                display: true, 
+                                text: 'Shift-wise Participation by Department', 
+                                font: { family: 'Inter, sans-serif', size: 18, weight: 'bold' }, // Standardized font
+                                color: '#333', 
+                                padding: { bottom: 20 },
+                                align: 'start'
+                            },
+                            legend: { 
+                                position: 'bottom', 
+                                labels: { font: { size: 11 }, boxWidth: 15, padding: 20 } 
+                            }
+                        },
+                        scales: {
+                            x: { stacked: true, ticks: { font: { size: 12 } }, grid: { display: false } },
+                            y: { stacked: true, ticks: { font: { size: 12 } }, beginAtZero: true, title: { display: true, text: 'Total Participants', font: { size: 14, weight: '600' } } }
+                        }
+                    }
+                });
+            }
+        }
+    </script>
+</body>
+</html>

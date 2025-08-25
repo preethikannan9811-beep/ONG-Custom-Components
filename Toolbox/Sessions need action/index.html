@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Action Required Widget</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body {
+            background-color: #ffffff;
+        }
+        .widget-card {
+            border-left: 4px solid;
+            border-radius: 8px;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+            transition: transform 0.2s ease-in-out;
+            padding: 10px;
+        }
+        .widget-card:hover {
+            transform: translateY(-3px);
+        }
+        /* Color coding for severity */
+        .border-danger { border-color: #dc3545 !important; }
+        .border-warning { border-color: #ffc107 !important; }
+        .border-primary { border-color: #0d6efd !important; }
+
+        .widget-title {
+            font-size: 1.1rem;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+        .widget-text {
+            font-size: 0.8rem;
+            color: #6c757d;
+            margin-bottom: 3px;
+        }
+        .issue-badges .badge {
+            font-size: 0.65em;
+            font-weight: 500;
+            margin-right: 3px;
+        }
+        .container-fluid.widget-container {
+            max-width: 500px; /* Constrain the widget size */
+            margin: auto;
+        }
+    </style>
+</head>
+<body class="p-3">
+
+    <div class="container-fluid widget-container">
+        <h5 class="text-left mb-3">Action Required Sessions 🚨</h5>
+        <div id="sessions-container" class="row g-3">
+            </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        const sessionsData = [
+            // Sessions with issues, updated with oil & gas site names
+            { "Date_1": "2025-08-17", "Session_ID": "SES-001", "Site": "Refinery East", "Department": "Drilling & Exploration", "Facilitator": "Grace", "Topic": "First Aid Basics", "Head_Count": 15, "Number_of_Attendees": 6, "Attendence_Percentage": 40, "Proof_Image": { "name": "firstAidFire.jpeg" } },
+            { "Date_1": "2023-10-08", "Session_ID": "SES-008", "Site": "Drilling Rig 1", "Department": "Refinery Operations", "Facilitator": "Jack", "Topic": "Fire Drill Procedures", "Head_Count": 50, "Number_of_Attendees": 10, "Attendence_Percentage": 20, "Proof_Image": { "name": "images.jpeg" } },
+            { "Date_1": "2025-09-01", "Session_ID": "SES-003", "Site": "Onshore Plant A", "Department": "Logistics", "Facilitator": "Preethi", "Topic": "Supply Chain Mgmt", "Head_Count": 20, "Number_of_Attendees": null, "Attendence_Percentage": null, "Proof_Image": null },
+            { "Date_1": "2025-09-05", "Session_ID": "SES-004", "Site": "Offshore Platform Gamma", "Department": "Safety", "Facilitator": "Mark", "Topic": "Safety Briefing", "Head_Count": 30, "Number_of_Attendees": null, "Attendence_Percentage": null, "Proof_Image": { "name": "safety-briefing.jpg" } },
+            { "Date_1": "2025-08-16", "Session_ID": "SES-034", "Site": "Offshore Platform – Rig A", "Department": "Drilling & Exploration", "Facilitator": "Preethi", "Topic": "First Aid Basics", "Head_Count": 3, "Number_of_Attendees": 1, "Attendence_Percentage": 33.333333, "Proof_Image": null },
+            
+            // Sample session that does not need action (to be filtered out)
+            { "Date_1": "2025-08-16", "Session_ID": "SES-002", "Site": "Refinery East", "Department": "Supply Chain", "Facilitator": "Ivy", "Topic": "First Aid Basics", "Head_Count": 20, "Number_of_Attendees": 18, "Attendence_Percentage": 90, "Proof_Image": { "name": "risk-assessment.jpg" } }
+        ];
+
+        const container = document.getElementById('sessions-container');
+
+        // Determines issues and card color
+        const getCardIssues = (session) => {
+            const issues = [];
+            let borderColorClass = '';
+
+            // Check for low attendance
+            if (session.Attendence_Percentage !== null && session.Attendence_Percentage < 50) {
+                issues.push('Low Attendance');
+                borderColorClass = 'border-danger';
+            } else if (session.Attendence_Percentage === null && session.Number_of_Attendees !== null) {
+                const calculatedPercentage = (session.Number_of_Attendees / session.Head_Count) * 100;
+                if (calculatedPercentage < 50) {
+                    issues.push('Low Attendance');
+                    borderColorClass = 'border-danger';
+                }
+            }
+
+            // Check for missing attendance records
+            if (session.Number_of_Attendees === null) {
+                issues.push('Attendance Not Marked');
+                if (!borderColorClass) borderColorClass = 'border-warning';
+            }
+
+            // Check for missing proof image
+            if (!session.Proof_Image) {
+                issues.push('No Proof Image');
+                if (!borderColorClass) borderColorClass = 'border-primary';
+            }
+
+            return { issues, borderColorClass };
+        };
+
+        // Renders the cards
+        const renderCards = () => {
+            container.innerHTML = '';
+            const sessionsNeedingAction = sessionsData.filter(session => getCardIssues(session).issues.length > 0);
+
+            if (sessionsNeedingAction.length === 0) {
+                container.innerHTML = '<div class="col-12"><div class="alert alert-success text-center py-2">No actions required. 🎉</div></div>';
+                return;
+            }
+            
+            sessionsNeedingAction.forEach(session => {
+                const { issues, borderColorClass } = getCardIssues(session);
+
+                const issueBadges = issues.map(issue => {
+                    let badgeColor = 'secondary';
+                    if (issue === 'Low Attendance') badgeColor = 'danger';
+                    else if (issue === 'Attendance Not Marked') badgeColor = 'warning';
+                    else if (issue === 'No Proof Image') badgeColor = 'info';
+                    
+                    return `<span class="badge bg-${badgeColor} text-white">${issue}</span>`;
+                }).join('');
+
+                const cardHtml = `
+                    <div class="col-12">
+                        <div class="card widget-card ${borderColorClass}">
+                            <div class="card-body">
+                                <div class="d-flex justify-content-start mb-1">
+                                    <div class="widget-title">${session.Topic}</div>
+                                    <span class="badge bg-dark ms-auto">${session.Session_ID}</span>
+                                </div>
+                                <div class="widget-text">
+                                    ${session.Facilitator} • ${session.Site} • ${session.Date_1}
+                                </div>
+                                <div class="issue-badges mt-2">
+                                    ${issueBadges}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                container.innerHTML += cardHtml;
+            });
+        };
+
+        document.addEventListener('DOMContentLoaded', renderCards);
+    </script>
+</body>
+</html>

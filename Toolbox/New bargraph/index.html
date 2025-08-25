@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Violations Trend Chart</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
+    <style>
+        /* Basic CSS Reset */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        /* Body styles updated to place content in the top-left corner */
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            /* Removed background, padding, and flex properties */
+        }
+        
+        /* Main widget container, now transparent and sized to content */
+        .widget {
+            /* Removed background, padding, shadow, and border */
+            width: 100%;
+            max-width: 640px; /* Adjusted width */
+            display: flex;
+            flex-direction: column;
+        }
+        
+        /* Header section with title and filters */
+        .widget-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 24px;
+            padding-top: 20px; /* Added some padding to not be flush with the top */
+        }
+        
+        .widget-title {
+            font-size: 18px;
+            font-weight: 600;
+            color: #1e293b;
+        }
+        
+        /* Chart container to hold the canvas */
+        .chart-container {
+            position: relative;
+            height: 185px; 
+        }
+        
+        /* Styling for the filter button group */
+        .filter-toggle {
+            display: flex;
+            background: #f1f5f9;
+            border-radius: 8px;
+            padding: 4px;
+        }
+        
+        /* Individual filter buttons */
+        .filter-btn {
+            padding: 6px 12px;
+            border: none;
+            border-radius: 6px;
+            background: transparent;
+            color: #475569;
+            font-size: 13px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s ease-in-out;
+        }
+        
+        /* Style for the currently active filter button */
+        .filter-btn.active {
+            background: white;
+            color: #3b82f6;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+        }
+    </style>
+</head>
+<body>
+    <div class="widget">
+        <div class="widget-header">
+             <div class="widget-title">Violations Overview</div>
+            <div class="filter-toggle">
+                <button class="filter-btn" onclick="updateViolationsChart('week', this)">Last Week</button>
+                <button class="filter-btn active" onclick="updateViolationsChart('6months', this)">Last 6 Months</button>
+                <button class="filter-btn" onclick="updateViolationsChart('year', this)">Last Year</button>
+            </div>
+        </div>
+        <div class="chart-container">
+            <canvas id="violationsChart"></canvas>
+        </div>
+    </div>
+
+    <script>
+        // --- DATA SETUP ---
+        /**
+         * Generates realistic-looking sample data for violations over the past year.
+         * @returns {Array<Object>} An array of violation objects.
+         */
+        function generateSampleData() {
+            const data = [];
+            const violationTypes = ["Safety Gear", "Equipment Failure", "Procedure Breach", "Environmental"];
+            const today = new Date();
+            for (let i = 0; i < 365; i++) {
+                const violationsToday = Math.floor(Math.random() * 5); 
+                for (let j = 0; j < violationsToday; j++) {
+                    const date = new Date(today);
+                    date.setDate(today.getDate() - i);
+                    data.push({
+                        type: violationTypes[Math.floor(Math.random() * violationTypes.length)],
+                        timestamp: date.toISOString(),
+                    });
+                }
+            }
+            return data;
+        }
+
+        // Store the generated data and define colors for each violation type
+        const violationsData = generateSampleData();
+        const violationTypes = [...new Set(violationsData.map(v => v.type))];
+        const violationColors = {
+            "Safety Gear": "#3b82f6",
+            "Equipment Failure": "#ef4444",
+            "Procedure Breach": "#8b5cf6", // Changed from yellow to purple
+            "Environmental": "#10b981",
+        };
+        
+        // Helper to convert hex to rgba
+        const hexToRgba = (hex, alpha = 1) => {
+            const [r, g, b] = hex.match(/\w\w/g).map(x => parseInt(x, 16));
+            return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+        };
+
+        let violationsChart; // This variable will hold our chart instance
+
+        // --- CHART CONFIGURATION ---
+        const violationsChartConfig = {
+            type: 'line', // Changed to 'line' for a trend chart
+            data: {
+                labels: [],
+                datasets: [],
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: 'right', // Moved legend to the right
+                        align: 'center',    // Aligned legend to the center
+                        labels: {
+                            boxWidth: 12,
+                            padding: 20,
+                            font: { size: 12 },
+                            color: '#475569'
+                        }
+                    },
+                    tooltip: {
+                        mode: 'index',
+                        intersect: false,
+                        backgroundColor: 'rgba(15, 23, 42, 0.85)',
+                        titleFont: { weight: 'bold', size: 13 },
+                        bodyFont: { size: 12 },
+                        padding: 10,
+                        cornerRadius: 6,
+                    },
+                },
+                scales: {
+                    y: { // Y-axis is now the VALUE axis
+                        stacked: true,
+                        beginAtZero: true,
+                        grid: { color: '#f1f5f9' },
+                        ticks: { 
+                            color: '#64748b',
+                            font: { size: 11 },
+                            callback: function(value) { if (value % 1 === 0) { return value; } }
+                        }
+                    },
+                    x: { // X-axis is now the CATEGORY axis
+                        stacked: true,
+                        grid: { display: false },
+                        ticks: { 
+                            color: '#64748b',
+                            font: { size: 11 } 
+                        },
+                    }
+                },
+                interaction: {
+                    intersect: false,
+                    mode: 'index',
+                },
+                animation: {
+                    duration: 500,
+                    easing: 'easeOutCubic'
+                },
+                layout: {
+                    padding: { top: 10 }
+                }
+            }
+        };
+
+        // --- CHART LOGIC ---
+        function updateViolationsChart(period, element) {
+            document.querySelectorAll('.filter-btn').forEach(btn => btn.classList.remove('active'));
+            element.classList.add('active');
+
+            const now = new Date();
+            let startDate = new Date();
+            let labels;
+            let timeUnit;
+
+            switch (period) {
+                case 'week':
+                    startDate.setDate(now.getDate() - 6);
+                    labels = Array.from({ length: 7 }, (_, i) => {
+                        const d = new Date(startDate);
+                        d.setDate(startDate.getDate() + i);
+                        return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+                    });
+                    timeUnit = 'day';
+                    break;
+                case 'year':
+                    startDate.setMonth(now.getMonth() - 11);
+                    startDate.setDate(1);
+                    labels = Array.from({ length: 12 }, (_, i) => {
+                         const d = new Date(startDate);
+                         d.setMonth(startDate.getMonth() + i);
+                         return d.toLocaleDateString('en-US', { month: 'short', year: '2-digit' });
+                    });
+                    timeUnit = 'month';
+                    break;
+                case '6months':
+                default:
+                    startDate.setMonth(now.getMonth() - 5);
+                    startDate.setDate(1);
+                    labels = Array.from({ length: 6 }, (_, i) => {
+                        const d = new Date(startDate);
+                        d.setMonth(startDate.getMonth() + i);
+                        return d.toLocaleDateString('en-US', { month: 'short' });
+                    });
+                    timeUnit = 'month';
+                    break;
+            }
+            
+            const filteredData = violationsData.filter(v => new Date(v.timestamp) >= startDate);
+            const aggregatedData = aggregateData(filteredData, labels, timeUnit, startDate);
+
+            // Create dataset objects suitable for a line chart
+            const datasets = violationTypes.map(type => {
+                const color = violationColors[type] || '#cccccc';
+                return {
+                    label: type,
+                    data: aggregatedData[type] || [],
+                    borderColor: color,
+                    backgroundColor: hexToRgba(color, 0.1), // Fill area under the line
+                    fill: true, // Enable the fill
+                    tension: 0.4, // Make the line smooth
+                    pointRadius: 0, // Hide points by default
+                    pointHoverRadius: 5, // Show points on hover
+                    pointBackgroundColor: color,
+                };
+            });
+            
+            violationsChart.data.labels = labels;
+            violationsChart.data.datasets = datasets;
+            violationsChart.update();
+        }
+
+        function aggregateData(data, labels, unit, startDate) {
+            const result = {};
+            violationTypes.forEach(type => {
+                result[type] = new Array(labels.length).fill(0);
+            });
+            
+            data.forEach(item => {
+                const itemDate = new Date(item.timestamp);
+                let index = -1;
+                
+                if (unit === 'day') {
+                    const diffTime = itemDate.setHours(0,0,0,0) - startDate.setHours(0,0,0,0);
+                    index = Math.round(diffTime / (1000 * 60 * 60 * 24));
+                } else if (unit === 'month') {
+                    index = (itemDate.getFullYear() - startDate.getFullYear()) * 12 + (itemDate.getMonth() - startDate.getMonth());
+                }
+
+                if (index >= 0 && index < labels.length) {
+                    result[item.type][index]++;
+                }
+            });
+            
+            return result;
+        }
+
+        // --- INITIALIZATION ---
+        document.addEventListener('DOMContentLoaded', () => {
+            const ctx = document.getElementById('violationsChart').getContext('2d');
+            violationsChart = new Chart(ctx, violationsChartConfig);
+            updateViolationsChart('6months', document.querySelector('.filter-btn.active'));
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: #ffffff;
+            padding: 8px;
+        }
+        
+        .widget {
+            background: white;
+            border-radius: 8px;
+            padding: 16px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+            border: 1px solid #e2e8f0;
+            width: 400px; /* Adjusted size */
+            height: 380px; /* Adjusted size */
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .widget-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+        
+        .widget-title {
+            font-size: 14px;
+            font-weight: 600;
+            color: #0f172a;
+        }
+        
+        .widget-count {
+            font-size: 12px;
+            color: #64748b;
+            background: #f1f5f9;
+            padding: 2px 8px;
+            border-radius: 12px;
+        }
+        
+        .chart-container {
+            flex: 1;
+            position: relative;
+            min-height: 180px;
+        }
+        
+        .filter-toggle {
+            display: flex;
+            background: #f1f5f9;
+            border-radius: 6px;
+            padding: 2px;
+            margin-left: 8px;
+        }
+        
+        .filter-btn {
+            padding: 4px 8px;
+            border: none;
+            border-radius: 4px;
+            background: transparent;
+            color: #64748b;
+            font-size: 11px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+        
+        .filter-btn.active {
+            background: white;
+            color: #3b82f6;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+        }
+
+        .filter-dropdown {
+            margin-left: 8px;
+            padding: 4px 8px;
+            border-radius: 6px;
+            border: 1px solid #cbd5e1;
+            background: white;
+            font-size: 11px;
+            color: #475569;
+            cursor: pointer;
+            outline: none;
+        }
+        
+        /* Custom scrollbar for overflow */
+        .chart-container::-webkit-scrollbar {
+            width: 4px;
+        }
+        
+        .chart-container::-webkit-scrollbar-track {
+            background: #f1f5f9;
+            border-radius: 2px;
+        }
+        
+        .chart-container::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 2px;
+        }
+    </style>
+</head>
+<body>
+    <div class="widget">
+        <div class="widget-header">
+            <div style="display: flex; align-items: center;">
+                <span class="widget-count"></span>
+                <div class="filter-toggle">
+                    <button class="filter-btn active" onclick="filterChart('all', event)">All</button>
+                    <button class="filter-btn" onclick="filterChart('completed', event)">Completed</button>
+                </div>
+                <select id="year-filter" class="filter-dropdown" onchange="applyFilters()">
+                    <option value="all">All Years</option>
+                </select>
+                <select id="month-filter" class="filter-dropdown" onchange="applyFilters()">
+                    <option value="all">All Months</option>
+                </select>
+            </div>
+        </div>
+        
+        <div class="chart-container">
+            <canvas id="topicChart"></canvas>
+        </div>
+    </div>
+
+    <script>
+        // Updated sessionsData with data for all 12 months across different years
+        const sessionsData = [
+            // 2026 Data
+            { topic: "Fire Drill", completed: true, timestamp: "2026-01-15T10:00:00Z" },
+            { topic: "Fire Safety", completed: true, timestamp: "2026-01-18T11:00:00Z" },
+            { topic: "First Aid", completed: false, timestamp: "2026-02-05T12:00:00Z" },
+            { topic: "PPE Usage", completed: true, timestamp: "2026-02-10T14:00:00Z" },
+            { topic: "PPE Usage", completed: true, timestamp: "2026-10-30T15:00:00Z" },
+
+            // 2025 Data (Current Year)
+            { topic: "First Aid", completed: true, timestamp: "2025-03-10T09:30:00Z" },
+            { topic: "PPE Usage", completed: false, timestamp: "2025-04-22T11:00:00Z" },
+            { topic: "Fire Drill", completed: true, timestamp: "2025-05-19T14:00:00Z" },
+            { topic: "Fire Drill", completed: false, timestamp: "2025-06-25T09:00:00Z" },
+            { topic: "Fire Drill", completed: false, timestamp: "2025-07-01T15:00:00Z" },
+            { topic: "Fire Drill", completed: true, timestamp: "2025-07-05T14:00:00Z" },
+            { topic: "Fire Drill", completed: true, timestamp: "2025-07-10T10:00:00Z" },
+            { topic: "Fire Drill", completed: false, timestamp: "2025-07-15T11:30:00Z" },
+            { topic: "Fire Safety", completed: true, timestamp: "2025-07-08T09:00:00Z" },
+            { topic: "Fire Safety", completed: false, timestamp: "2025-07-11T13:00:00Z" },
+            { topic: "First Aid", completed: true, timestamp: "2025-07-16T08:00:00Z" },
+            { topic: "Fire Safety", completed: true, timestamp: "2025-08-01T10:00:00Z" },
+            { topic: "Fire Drill", completed: false, timestamp: "2025-08-20T16:00:00Z" },
+            
+            // 2024 Data
+            { topic: "First Aid", completed: false, timestamp: "2024-09-15T13:00:00Z" },
+            { topic: "Fire Safety", completed: false, timestamp: "2024-11-20T14:00:00Z" },
+            { topic: "First Aid", completed: true, timestamp: "2024-12-05T12:00:00Z" },
+            { topic: "PPE Usage", completed: true, timestamp: "2024-12-20T11:00:00Z" }
+        ];
+        
+        let chart;
+        let currentCompletionFilter = 'all';
+
+        const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+        
+        // Chart configuration remains mostly the same
+        const chartConfig = {
+            type: 'bar',
+            data: {
+                labels: [],
+                datasets: [{
+                    label: 'Sessions',
+                    data: [],
+                    backgroundColor: ['#3b82f6', '#10b981', '#f59e0b', '#ef4444'],
+                    borderColor: ['#2563eb', '#059669', '#d97706', '#dc2626'],
+                    borderWidth: 1,
+                    borderRadius: 4,
+                    borderSkipped: false,
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        display: false
+                    },
+                    tooltip: {
+                        backgroundColor: 'rgba(0, 0, 0, 0.8)',
+                        titleColor: 'white',
+                        bodyColor: 'white',
+                        cornerRadius: 6,
+                        displayColors: false,
+                        titleFont: { size: 11 },
+                        bodyFont: { size: 10 },
+                        padding: 8,
+                        callbacks: {
+                            label: function(context) {
+                                return `Sessions: ${context.raw}`;
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        grid: {
+                            color: '#f8fafc',
+                            lineWidth: 1
+                        },
+                        ticks: {
+                            color: '#94a3b8',
+                            font: { size: 10 },
+                            maxTicksLimit: 5
+                        }
+                    },
+                    x: {
+                        grid: {
+                            display: false
+                        },
+                        ticks: {
+                            color: '#64748b',
+                            font: { size: 10 },
+                            maxRotation: 0
+                        }
+                    }
+                },
+                interaction: {
+                    intersect: false,
+                    mode: 'index'
+                },
+                animation: {
+                    duration: 600,
+                    easing: 'easeOutQuart'
+                },
+                layout: {
+                    padding: {
+                        top: 5,
+                        bottom: 5
+                    }
+                }
+            }
+        };
+        
+        // Initialize the chart and dropdowns
+        function initChart() {
+            const ctx = document.getElementById('topicChart').getContext('2d');
+            chart = new Chart(ctx, chartConfig);
+            populateDropdowns();
+            applyFilters();
+        }
+        
+        // Populates the year and month dropdowns dynamically
+        function populateDropdowns() {
+            const yearSet = new Set(sessionsData.map(session => new Date(session.timestamp).getFullYear()));
+            const yearFilter = document.getElementById('year-filter');
+            
+            // Sort years in descending order and add to dropdown
+            [...yearSet].sort((a, b) => b - a).forEach(year => {
+                const option = document.createElement('option');
+                option.value = year;
+                option.textContent = year;
+                yearFilter.appendChild(option);
+            });
+
+            const monthFilter = document.getElementById('month-filter');
+            for (let i = 0; i < 12; i++) {
+                const option = document.createElement('option');
+                option.value = i;
+                option.textContent = monthNames[i];
+                monthFilter.appendChild(option);
+            }
+        }
+
+        // Handles filtering and updates the chart based on current selections
+        function applyFilters() {
+            const selectedYear = document.getElementById('year-filter').value;
+            const selectedMonth = document.getElementById('month-filter').value;
+
+            let filteredSessions = sessionsData;
+
+            if (currentCompletionFilter === 'completed') {
+                filteredSessions = filteredSessions.filter(session => session.completed);
+            }
+            
+            if (selectedYear !== 'all') {
+                filteredSessions = filteredSessions.filter(session => new Date(session.timestamp).getFullYear().toString() === selectedYear);
+            }
+
+            if (selectedMonth !== 'all') {
+                filteredSessions = filteredSessions.filter(session => new Date(session.timestamp).getMonth().toString() === selectedMonth);
+            }
+
+            const aggregatedData = filteredSessions.reduce((acc, session) => {
+                acc[session.topic] = (acc[session.topic] || 0) + 1;
+                return acc;
+            }, {});
+
+            const topics = Object.keys(aggregatedData);
+            const counts = Object.values(aggregatedData);
+            const totalCount = filteredSessions.length;
+
+            chart.data.labels = topics;
+            chart.data.datasets[0].data = counts;
+            
+            // Assign a color to each topic to keep the colors consistent
+            const topicColors = {
+                "Fire Drill": '#3b82f6',
+                "Fire Safety": '#10b981',
+                "First Aid": '#f59e0b',
+                "PPE Usage": '#ef4444'
+            };
+            chart.data.datasets[0].backgroundColor = topics.map(topic => topicColors[topic]);
+
+            document.querySelector('.widget-count').textContent = `${totalCount} total`;
+            chart.update();
+        }
+        
+        // Event handler for the All/Completed buttons
+        function filterChart(filter, event) {
+            currentCompletionFilter = filter;
+            document.querySelectorAll('.filter-btn').forEach(btn => btn.classList.remove('active'));
+            event.target.classList.add('active');
+            applyFilters();
+        }
+        
+        // Initialize the widget when the DOM is ready
+        document.addEventListener('DOMContentLoaded', initChart);
+    </script>
+</body>
+</html>

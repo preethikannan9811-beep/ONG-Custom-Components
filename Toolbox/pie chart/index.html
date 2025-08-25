@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Actions Pie Chart Widget</title>
+<!-- Include Chart.js library -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<!-- Include the Chart.js Datalabels plugin -->
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.0.0"></script>
+
+<style>
+    /* Basic styling for the widget container */
+    .action-widget {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        background-color: #ffffff;
+        /* border has been removed */
+        border-radius: 8px;
+        padding: 0; /* Removed padding */
+        width: 360px; 
+        color: #333;
+        overflow: hidden; /* Ensures content respects the border radius */
+    }
+
+    /* Container for the chart canvas to manage sizing */
+    .chart-container {
+        position: relative;
+        height: 250px; 
+        width: 100%;
+        padding: 8px; /* Add some padding so the title isn't against the edge */
+    }
+</style>
+</head>
+<body>
+
+<div class="action-widget">
+    <div class="chart-container">
+        <canvas id="actionsPieChart"></canvas>
+    </div>
+</div>
+
+<script>
+    // --- Chart.js Pie Chart Configuration ---
+
+    // 0. Register the datalabels plugin globally
+    Chart.register(ChartDataLabels);
+
+    // 1. Get the canvas element
+    const ctx = document.getElementById('actionsPieChart').getContext('2d');
+
+    // 2. Define the data for the chart
+    const data = {
+        labels: [
+            'Work Stopped',
+            'Hazard Isolated',
+            'Spill Contained',
+            'First Aid Administered',
+            'Equipment Tagged Out'
+        ],
+        datasets: [{
+            label: 'Distribution of Actions',
+            data: [30, 25, 20, 15, 10], // Dummy data percentages
+            backgroundColor: [
+                'rgba(255, 99, 132, 0.8)',
+                'rgba(54, 162, 235, 0.8)',
+                'rgba(255, 206, 86, 0.8)',
+                'rgba(75, 192, 192, 0.8)',
+                'rgba(153, 102, 255, 0.8)'
+            ],
+            borderColor: [
+                'rgba(255, 255, 255, 1)',
+                'rgba(255, 255, 255, 1)',
+                'rgba(255, 255, 255, 1)',
+                'rgba(255, 255, 255, 1)',
+                'rgba(255, 255, 255, 1)'
+            ],
+            borderWidth: 2 // Added a white border for better separation
+        }]
+    };
+
+    // 3. Configure chart options
+    const options = {
+        responsive: true,
+        maintainAspectRatio: false, // Allows the chart to fill the container's height
+        plugins: {
+            // Configure the datalabels plugin
+            datalabels: {
+                color: '#fff', // Color of the label text
+                textAlign: 'center',
+                font: {
+                    weight: 'bold',
+                    size: 14
+                },
+                // Format the label to show the percentage
+                formatter: (value, context) => {
+                    return value + '%'; // Directly use the data value as percentage
+                }
+            },
+            legend: {
+                display: true,
+                position: 'right', // Align legend to the right
+                labels: {
+                    font: {
+                        size: 12
+                    },
+                    boxWidth: 10,
+                    padding: 10
+                }
+            },
+            title: {
+                display: true,
+                text: 'Immediate Actions Taken (%)',
+                align: 'start', // 'start' aligns the title to the left
+                font: {
+                    size: 16,
+                    weight: '600'
+                },
+                padding: {
+                    bottom: 10 // Add some space below the title
+                }
+            }
+        }
+    };
+
+    // 4. Create the pie chart
+    const actionsPieChart = new Chart(ctx, {
+        type: 'pie',
+        data: data,
+        options: options
+    });
+</script>
+
+</body>
+</html>

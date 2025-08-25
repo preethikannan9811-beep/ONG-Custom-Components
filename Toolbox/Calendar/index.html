@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard Calendar Widget</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      padding: 20px; /* Positions content at the top-left with spacing */
+    }
+
+    h1 {
+        font-size: 24px;
+        font-weight: 600;
+        color: #343a40;
+        margin-bottom: 20px;
+    }
+
+    .widget {
+      display: flex;
+      background: #fff;
+      border-radius: 12px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+      overflow: hidden;
+      width: 900px;
+      height: 325px; /* Further reduced height by 50px */
+      border: 1px solid #e9ecef;
+    }
+
+    .calendar-section {
+      flex: 2;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .calendar-header {
+      background: white;
+      padding: 16px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid #e9ecef;
+    }
+
+    .month-title {
+      font-size: 18px;
+      font-weight: 600;
+      color: #343a40;
+    }
+
+    .nav-buttons {
+      display: flex;
+      gap: 10px;
+    }
+
+    .nav-btn {
+      background: #f8f9fa;
+      border: 1px solid #dee2e6;
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      color: #495057;
+      transition: all 0.2s ease;
+    }
+
+    .nav-btn:hover {
+      background: #e9ecef;
+      color: #212529;
+    }
+
+    .calendar-grid {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      padding: 10px;
+    }
+
+    .weekdays {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 4px;
+      margin-bottom: 8px;
+    }
+
+    .weekday {
+      text-align: center;
+      font-size: 12px;
+      font-weight: 500;
+      color: #6c757d;
+      padding: 8px 4px;
+    }
+
+    .days-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 4px;
+      flex: 1;
+    }
+
+    .day {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      padding-top: 8px;
+      cursor: pointer;
+      border-radius: 8px;
+      background: #ffffff;
+      transition: all 0.2s ease;
+      position: relative;
+      border: 1px solid transparent;
+    }
+
+    .day:hover {
+      background: #e9ecef;
+      border-color: #dee2e6;
+    }
+
+    .day-number {
+      font-size: 14px;
+      font-weight: 500;
+      color: #495057;
+      margin-bottom: 4px;
+    }
+
+    .day.other-month .day-number {
+      color: #adb5bd;
+    }
+
+    .day.today {
+      background: #007bff;
+      color: white;
+      border-color: #0056b3;
+    }
+
+    .day.today .day-number {
+      color: white;
+    }
+
+    .day.active {
+      background: #0056b3; /* Changed highlight color from black */
+      color: white;
+      border-color: #004085;
+    }
+
+    .day.active .day-number {
+      color: white;
+    }
+
+    .day.has-sessions {
+      background: #e7f5ff;
+    }
+    
+    .day.has-sessions:not(.today):not(.active):hover {
+       background: #d0ebff;
+    }
+
+    .day.has-sessions.active {
+      background: #0056b3; /* Changed highlight color from black */
+    }
+
+    .session-indicator {
+      font-size: 10px;
+      color: #0056b3;
+      text-align: center;
+      line-height: 1.2;
+      overflow: hidden;
+      max-width: 100%;
+      font-weight: 500;
+      padding: 0 2px;
+    }
+    
+    .day.today .session-indicator, .day.active .session-indicator {
+      color: white;
+    }
+
+    .session-count {
+      font-size: 10px;
+      color: #0056b3;
+      background: rgba(0, 123, 255, 0.1);
+      padding: 2px 6px;
+      border-radius: 10px;
+      font-weight: 600;
+    }
+
+    .day.today .session-count, .day.active .session-count {
+      color: white;
+      background: rgba(255, 255, 255, 0.2);
+    }
+
+    .sessions-panel {
+      flex: 1;
+      border-left: 1px solid #e9ecef;
+      display: flex;
+      flex-direction: column;
+      background: #f8f9fa;
+    }
+
+    .sessions-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid #e9ecef;
+      background: white;
+    }
+
+    .sessions-title {
+      font-size: 16px;
+      font-weight: 600;
+      color: #343a40;
+      margin-bottom: 4px;
+    }
+
+    .sessions-date {
+      font-size: 13px;
+      color: #6c757d;
+    }
+
+    .sessions-content {
+      flex: 1;
+      padding: 16px;
+      overflow-y: auto;
+    }
+
+    .session-item {
+      margin-bottom: 12px;
+      padding: 12px;
+      background: #fff;
+      border-radius: 8px;
+      border-left: 4px solid #007bff;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    }
+
+    .session-topic {
+      font-weight: 600;
+      color: #343a40;
+      margin-bottom: 6px;
+      font-size: 14px;
+    }
+
+    .session-details {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .session-detail {
+      font-size: 12px;
+      color: #6c757d;
+      display: flex;
+      align-items: center;
+    }
+    .session-detail svg {
+        margin-right: 6px;
+    }
+
+    .session-status {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 12px;
+      font-size: 11px;
+      font-weight: 500;
+      margin-top: 8px;
+    }
+
+    .status-completed {
+      background: #d4edda;
+      color: #155724;
+      border-left-color: #28a745;
+    }
+
+    .status-started {
+      background: #fff3cd;
+      color: #856404;
+      border-left-color: #ffc107;
+    }
+
+    .status-pending {
+      background: #e2e3e5;
+      color: #383d41;
+      border-left-color: #6c757d;
+    }
+
+    .empty-message {
+      text-align: center;
+      color: #6c757d;
+      font-size: 14px;
+      padding: 40px 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100%;
+    }
+    .empty-message svg {
+        margin-bottom: 16px;
+    }
+
+    .tooltip {
+      position: absolute;
+      background: #212529;
+      color: white;
+      padding: 8px 12px;
+      border-radius: 6px;
+      font-size: 12px;
+      z-index: 1000;
+      pointer-events: none;
+      opacity: 0;
+      transform: translateY(-100%);
+      transition: opacity 0.2s;
+      white-space: normal;
+      max-width: 220px;
+    }
+
+    .tooltip.show {
+      opacity: 1;
+    }
+  </style>
+</head>
+<body>
+  <h1>Session Calendar</h1>
+  <div class="widget">
+    <div class="calendar-section">
+      <div class="calendar-header">
+        <div class="month-title" id="monthTitle"></div>
+        <div class="nav-buttons">
+          <button class="nav-btn" onclick="prevMonth()">‹</button>
+          <button class="nav-btn" onclick="nextMonth()">›</button>
+        </div>
+      </div>
+      <div class="calendar-grid">
+        <div class="weekdays">
+          <div class="weekday">Sun</div>
+          <div class="weekday">Mon</div>
+          <div class="weekday">Tue</div>
+          <div class="weekday">Wed</div>
+          <div class="weekday">Thu</div>
+          <div class="weekday">Fri</div>
+          <div class="weekday">Sat</div>
+        </div>
+        <div class="days-grid" id="daysGrid"></div>
+      </div>
+    </div>
+
+    <div class="sessions-panel">
+      <div class="sessions-header">
+        <div class="sessions-title" id="sessionsTitle">Select a date</div>
+        <div class="sessions-date" id="sessionsDate"></div>
+      </div>
+      <div class="sessions-content" id="sessionsContent">
+        <div class="empty-message">
+            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#adb5bd" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+            Click on a date to view sessions
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="tooltip" id="tooltip"></div>
+
+  <script>
+    // --- DATA & TIME CONFIGURATION ---
+    const now = new Date('2025-08-25T10:47:00+05:30'); // Current time in Chennai, India
+    
+    const sessionsData = {
+        "2025-08-19": [{ sessionId: "6", topic: "Overdue Session", facilitator: "Alex Davis", site: "Site A", time: "10:00 AM", dateTime: "2025-08-19T10:00:00+05:30", durationMinutes: 60, headCount: 10, attendancePercentage: 0 }],
+        "2025-08-21": [{ sessionId: "5", topic: "Completed Session", facilitator: "Jessica Green", site: "Site D", time: "11:00 AM", dateTime: "2025-08-21T11:00:00+05:30", durationMinutes: 60, headCount: 22, attendancePercentage: 91 }],
+        "2025-08-22": [
+            { sessionId: "1", topic: "Emergency Response Drill", facilitator: "Jane Doe", site: "Site A", time: "3:00 PM", dateTime: "2025-08-22T15:00:00+05:30", durationMinutes: 90, headCount: 18, attendancePercentage: 0 },
+            { sessionId: "2", topic: "Toolbox Talk: Ladder Safety", facilitator: "John Smith", site: "Site B", time: "4:30 PM", dateTime: "2025-08-22T16:30:00+05:30", durationMinutes: 60, headCount: 25, attendancePercentage: 0 }
+        ],
+        "2025-08-25": [
+            { sessionId: "SES-11", topic: "Morning Safety Briefing", facilitator: "Laura Palmer", site: "Main Gate", time: "8:30 AM", dateTime: "2025-08-25T08:30:00+05:30", durationMinutes: 30, headCount: 45, attendancePercentage: 98 },
+            { sessionId: "3", topic: "Hazard Communication", facilitator: "Emily White", site: "Site C", time: "10:00 AM", dateTime: "2025-08-25T10:00:00+05:30", durationMinutes: 60, headCount: 15, attendancePercentage: 93 },
+            { sessionId: "7", topic: "Fire Extinguisher Training", facilitator: "David Wilson", site: "Site B", time: "2:00 PM", dateTime: "2025-08-25T14:00:00+05:30", durationMinutes: 60, headCount: 20, attendancePercentage: 0 },
+            { sessionId: "SES-12", topic: "Night Shift Handover", facilitator: "Robert Paulson", site: "Control Room", time: "5:00 PM", dateTime: "2025-08-25T17:00:00+05:30", durationMinutes: 30, headCount: 12, attendancePercentage: 0 }
+        ],
+        "2025-08-26": [{ sessionId: "8", topic: "Daily Safety Huddle", facilitator: "Maria Garcia", site: "Warehouse", time: "11:00 AM", dateTime: "2025-08-26T11:00:00+05:30", durationMinutes: 30, headCount: 30, attendancePercentage: 0 }],
+        "2025-08-27": [{ sessionId: "4", topic: "PPE and Fall Protection", facilitator: "Michael Brown", site: "Site A", time: "9:00 AM", dateTime: "2025-08-27T09:00:00+05:30", durationMinutes: 60, headCount: 12, attendancePercentage: 0 }],
+        "2025-09-01": [{ sessionId: "9", topic: "Working at Heights", facilitator: "Chris Lee", site: "Construction Zone 2", time: "3:00 PM", dateTime: "2025-09-01T15:00:00+05:30", durationMinutes: 60, headCount: 16, attendancePercentage: 0 }],
+        "2025-09-05": [{ sessionId: "10", topic: "Chemical Handling Safety", facilitator: "Sophia Martinez", site: "Laboratory", time: "9:30 AM", dateTime: "2025-09-05T09:30:00+05:30", durationMinutes: 60, headCount: 8, attendancePercentage: 0 }]
+    };
+
+    let currentDate = new Date(now);
+    let selectedDate = null;
+    const today = new Date(now);
+    today.setHours(0, 0, 0, 0);
+
+    // --- DYNAMIC STATUS LOGIC ---
+    function getSessionStatus(session) {
+      const sessionStart = new Date(session.dateTime);
+      const sessionEnd = new Date(sessionStart.getTime() + session.durationMinutes * 60000);
+
+      if (now >= sessionEnd) return 'completed';
+      if (now >= sessionStart && now < sessionEnd) return 'started';
+      return 'pending';
+    }
+
+    function getStatusText(status) {
+      return { completed: 'Completed', started: 'In Progress', pending: 'Pending' }[status] || 'Unknown';
+    }
+
+    // --- CALENDAR RENDERING ---
+    function renderCalendar() {
+      const year = currentDate.getFullYear();
+      const month = currentDate.getMonth();
+      document.getElementById('monthTitle').textContent = currentDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+
+      const firstDayOfMonth = new Date(year, month, 1);
+      const startDate = new Date(firstDayOfMonth);
+      startDate.setDate(startDate.getDate() - firstDayOfMonth.getDay());
+
+      const daysGrid = document.getElementById('daysGrid');
+      daysGrid.innerHTML = '';
+
+      for (let i = 0; i < 42; i++) {
+        const cellDate = new Date(startDate);
+        cellDate.setDate(startDate.getDate() + i);
+        
+        const dayEl = document.createElement('div');
+        dayEl.className = 'day';
+        
+        const dayNumber = document.createElement('div');
+        dayNumber.className = 'day-number';
+        dayNumber.textContent = cellDate.getDate();
+        dayEl.appendChild(dayNumber);
+
+        if (cellDate.getMonth() !== month) dayEl.classList.add('other-month');
+        if (cellDate.toDateString() === today.toDateString()) dayEl.classList.add('today');
+        
+        const dateStr = cellDate.toISOString().split('T')[0];
+        const daySessions = sessionsData[dateStr] || [];
+        
+        if (daySessions.length > 0) {
+          dayEl.classList.add('has-sessions');
+          const indicator = document.createElement('div');
+          if (daySessions.length === 1) {
+            indicator.className = 'session-indicator';
+            indicator.textContent = daySessions[0].topic.length > 12 ? daySessions[0].topic.substring(0, 10) + '..' : daySessions[0].topic;
+          } else {
+            indicator.className = 'session-count';
+            indicator.textContent = `${daySessions.length} sessions`;
+          }
+          dayEl.appendChild(indicator);
+          dayEl.addEventListener('mouseenter', (e) => showTooltip(e, daySessions));
+          dayEl.addEventListener('mouseleave', hideTooltip);
+        }
+        
+        dayEl.addEventListener('click', () => selectDate(cellDate, dayEl));
+        daysGrid.appendChild(dayEl);
+      }
+    }
+
+    // --- UI INTERACTION ---
+    function selectDate(date, dayEl) {
+      document.querySelectorAll('.day.active').forEach(d => d.classList.remove('active'));
+      if (dayEl) dayEl.classList.add('active');
+      
+      selectedDate = date;
+      const dateStr = date.toISOString().split('T')[0];
+      updateSessionsPanel(date, sessionsData[dateStr] || []);
+    }
+
+    function updateSessionsPanel(date, sessions) {
+      const sessionsTitle = document.getElementById('sessionsTitle');
+      const sessionsDate = document.getElementById('sessionsDate');
+      const sessionsContent = document.getElementById('sessionsContent');
+      
+      const dateString = date.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+      
+      if (sessions && sessions.length > 0) {
+        sessionsTitle.textContent = `${sessions.length} Session${sessions.length > 1 ? 's' : ''}`;
+        sessionsDate.textContent = dateString;
+        
+        sessions.sort((a, b) => new Date(a.dateTime) - new Date(b.dateTime));
+
+        sessionsContent.innerHTML = sessions.map(session => {
+          const status = getSessionStatus(session);
+          return `
+            <div class="session-item status-${status}">
+              <div class="session-topic">${session.topic}</div>
+              <div class="session-details">
+                <div class="session-detail"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>${session.time}</div>
+                <div class="session-detail"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>${session.facilitator}</div>
+                <div class="session-detail"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>${session.site}</div>
+              </div>
+              <div class="session-status status-${status}">${getStatusText(status)}</div>
+            </div>
+          `;
+        }).join('');
+      } else {
+        sessionsTitle.textContent = 'No Sessions';
+        sessionsDate.textContent = dateString;
+        sessionsContent.innerHTML = `<div class="empty-message"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#adb5bd" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>No sessions scheduled for this date</div>`;
+      }
+    }
+
+    function showTooltip(event, sessions) {
+      const tooltip = document.getElementById('tooltip');
+      tooltip.innerHTML = sessions
+        .map(s => {
+            const status = getSessionStatus(s);
+            const icon = { completed: '✅', started: '▶️', pending: '🕒' }[status];
+            return `<div>${icon} ${s.time} - ${s.topic}</div>`;
+        })
+        .join('');
+      
+      tooltip.classList.add('show');
+      const rect = event.target.getBoundingClientRect();
+      const widgetRect = event.target.closest('.widget').getBoundingClientRect();
+      tooltip.style.left = rect.left - widgetRect.left + rect.width / 2 - tooltip.offsetWidth / 2 + 'px';
+      tooltip.style.top = rect.top - widgetRect.top - tooltip.offsetHeight - 8 + 'px';
+    }
+
+    function hideTooltip() {
+      document.getElementById('tooltip').classList.remove('show');
+    }
+
+    function prevMonth() {
+      currentDate.setMonth(currentDate.getMonth() - 1);
+      renderCalendar();
+      resetSessionsPanel();
+    }
+
+    function nextMonth() {
+      currentDate.setMonth(currentDate.getMonth() + 1);
+      renderCalendar();
+      resetSessionsPanel();
+    }
+    
+    function resetSessionsPanel() {
+        document.getElementById('sessionsTitle').textContent = 'Select a date';
+        document.getElementById('sessionsDate').textContent = '';
+        document.getElementById('sessionsContent').innerHTML = `<div class="empty-message"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#adb5bd" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>Click on a date to view sessions</div>`;
+    }
+
+    // --- INITIALIZATION ---
+    document.addEventListener('DOMContentLoaded', () => {
+      renderCalendar();
+      const todayEl = document.querySelector('.day.today');
+      if (todayEl) {
+        // Programmatically select today's date and update the panel
+        selectDate(today, todayEl);
+      }
+    });
+  </script>
+</body>
+</html>

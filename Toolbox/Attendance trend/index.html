@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+</head>
+<body class="bg-white-100 h-screen" style="font-family: 'Inter', sans-serif;">
+    <!-- Main container with increased height -->
+    <div class="bg-white p-8 rounded-lg shadow-1xl w-[800px] h-[500px] border border-gray-200">
+        <div class="flex flex-wrap gap-4 mb-6">
+            <div>
+                <label for="siteFilter" class="block text-gray-700 text-sm font-semibold mb-2">Filter by Site:</label>
+                <select id="siteFilter" class="block w-full px-4 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm"></select>
+            </div>
+            <div>
+                <label for="departmentFilter" class="block text-gray-700 text-sm font-semibold mb-2">Filter by Department:</label>
+                <select id="departmentFilter" class="block w-full px-4 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm"></select>
+            </div>
+            <div>
+                <label for="monthFilter" class="block text-gray-700 text-sm font-semibold mb-2">Filter by Month:</label>
+                <select id="monthFilter" class="block w-full px-4 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm"></select>
+            </div>
+            <div>
+                <label for="yearFilter" class="block text-gray-700 text-sm font-semibold mb-2">Filter by Year:</label>
+                <select id="yearFilter" class="block w-full px-4 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm"></select>
+            </div>
+        </div>
+        <!-- Canvas container with increased height -->
+        <div class="relative h-[350px]">
+            <canvas id="attendanceChart" ></canvas>
+        </div>
+    </div>
+    <script>
+        const sites = ["Refinery Complex B", "Offshore Platform – Rig A", "Pipeline Terminal C", "Gas Processing Unit (GPU)"];
+        const departments = ["Production", "Maintenance", "Marine Operations", "Drilling & Exploration", "Safety & Compliance", "Refinery Operations"];
+        
+        // Function to generate comprehensive data for all months and years
+        function generateComprehensiveData() {
+            const data = [];
+            let sessionCounter = 1;
+            for (let year = 2024; year <= 2025; year++) {
+                for (let month = 1; month <= 12; month++) {
+                    // Create 4 sessions per month for variety
+                    for (let i = 0; i < 4; i++) {
+                        const day = Math.floor(Math.random() * 28) + 1; // Random day between 1 and 28
+                        const site = sites[Math.floor(Math.random() * sites.length)];
+                        const department = departments[Math.floor(Math.random() * departments.length)];
+                        const date = new Date(year, month - 1, day, 9, 0, 0);
+                        
+                        data.push({
+                            "Session_ID": `SES-${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}-${sessionCounter++}`,
+                            "Site": site,
+                            "Department": department,
+                            "Date__Time": date.toISOString(),
+                            "Session_Started": true,
+                            "Session_Completed": true
+                        });
+                    }
+                }
+            }
+            return data;
+        }
+
+        const rawSessionData = generateComprehensiveData();
+        
+        const allData = [];
+        const uniqueSites = new Set();
+        const uniqueDepartments = new Set();
+        const uniqueMonths = new Set();
+        const uniqueYears = new Set();
+
+        rawSessionData.forEach(s => {
+            uniqueSites.add(s.Site);
+            uniqueDepartments.add(s.Department);
+            const d = new Date(s.Date__Time);
+            uniqueMonths.add(d.toLocaleString('default', { month: 'long' }));
+            uniqueYears.add(d.getFullYear());
+
+            const dateLabel = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+            // Random attendance percentage generation
+            const attendance = s.Session_Started && s.Session_Completed 
+                ? Math.floor(Math.random() * 11) + 90 // 90-100% for completed sessions
+                : Math.floor(Math.random() * 21) + 65; // 65-85% for planned/incomplete sessions
+            allData.push({
+                date: d.toISOString().slice(0, 10),
+                month: d.toLocaleString('default', { month: 'long' }),
+                year: d.getFullYear(),
+                dateLabel: dateLabel,
+                attendance: attendance,
+                site: s.Site,
+                department: s.Department
+            });
+        });
+
+        const siteFilter = document.getElementById('siteFilter');
+        const departmentFilter = document.getElementById('departmentFilter');
+        const monthFilter = document.getElementById('monthFilter');
+        const yearFilter = document.getElementById('yearFilter');
+
+        function populateFilters() {
+            siteFilter.innerHTML = '<option value="all">All Sites</option>';
+            Array.from(uniqueSites).sort().forEach(s => {
+                const o = document.createElement('option');
+                o.value = s;
+                o.textContent = s;
+                siteFilter.appendChild(o);
+            });
+            departmentFilter.innerHTML = '<option value="all">All Departments</option>';
+            Array.from(uniqueDepartments).sort().forEach(d => {
+                const o = document.createElement('option');
+                o.value = d;
+                o.textContent = d;
+                departmentFilter.appendChild(o);
+            });
+            monthFilter.innerHTML = '<option value="all">All Months</option>';
+            Array.from(uniqueMonths).sort((a,b) => new Date(`1 ${a} 2000`) - new Date(`1 ${b} 2000`)).forEach(m => {
+                const o = document.createElement('option');
+                o.value = m;
+                o.textContent = m;
+                monthFilter.appendChild(o);
+            });
+            yearFilter.innerHTML = '<option value="all">All Years</option>';
+            Array.from(uniqueYears).sort().forEach(y => {
+                const o = document.createElement('option');
+                o.value = y;
+                o.textContent = y;
+                yearFilter.appendChild(o);
+            });
+        }
+
+        let attendanceChart;
+
+        function filterChart() {
+            const selectedSite = siteFilter.value;
+            const selectedDepartment = departmentFilter.value;
+            const selectedMonth = monthFilter.value;
+            const selectedYear = yearFilter.value;
+
+            const filteredData = allData.filter(s => 
+                (selectedSite === 'all' || s.site === selectedSite) && 
+                (selectedDepartment === 'all' || s.department === selectedDepartment) &&
+                (selectedMonth === 'all' || s.month === selectedMonth) &&
+                (selectedYear === 'all' || s.year == selectedYear)
+            );
+
+            const aggregatedData = {};
+            filteredData.forEach(item => {
+                const groupKey = `${item.date} (${item.year})`;
+                if (!aggregatedData[groupKey]) {
+                    aggregatedData[groupKey] = { totalAttendance: 0, count: 0, dateLabel: item.dateLabel };
+                }
+                aggregatedData[groupKey].totalAttendance += item.attendance;
+                aggregatedData[groupKey].count++;
+            });
+
+            const sortedDates = Object.keys(aggregatedData).sort();
+            const chartLabels = sortedDates.map(date => aggregatedData[date].dateLabel);
+            const chartAttendance = sortedDates.map(date => (aggregatedData[date].totalAttendance / aggregatedData[date].count).toFixed(2));
+
+            if (attendanceChart) {
+                attendanceChart.data.labels = chartLabels;
+                attendanceChart.data.datasets[0].data = chartAttendance;
+                attendanceChart.update();
+            } else {
+                attendanceChart = new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: chartLabels,
+                        datasets: [{
+                            label: 'Average Attendance %',
+                            data: chartAttendance,
+                            borderColor: 'rgb(59, 130, 246)',
+                            backgroundColor: 'rgba(59, 130, 246, 0.2)',
+                            tension: 0.4,
+                            pointRadius: 5,
+                            pointBackgroundColor: 'rgb(59, 130, 246)',
+                            pointBorderColor: '#fff',
+                            pointHoverRadius: 7,
+                            pointHoverBackgroundColor: 'rgb(37, 99, 235)',
+                            pointHoverBorderColor: '#fff',
+                            fill: true,
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            title: { display: false },
+                            tooltip: {
+                                callbacks: {
+                                    label: c => `${c.dataset.label}: ${c.parsed.y}%`,
+                                    title: c => 'Date: ' + new Date(sortedDates[c[0].dataIndex]).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })
+                                },
+                                backgroundColor: 'rgba(0, 0, 0, 0.7)',
+                                titleColor: '#fff',
+                                bodyColor: '#fff',
+                                borderColor: 'rgb(59, 130, 246)',
+                                borderWidth: 1,
+                                cornerRadius: 8,
+                                displayColors: false
+                            }
+                        },
+                        scales: {
+                            x: { grid: { color: 'rgba(0, 0, 0, 0.1)', drawOnChartArea: true, drawTicks: false }, ticks: { color: '#4b5563' }, title: { display: true, text: 'Date', color: '#374151', font: { size: 14, weight: 'bold' } } },
+                            y: {
+                                beginAtZero: false, min: 60, max: 100, // Corrected max value
+                                grid: { color: 'rgba(0, 0, 0, 0.1)', drawOnChartArea: true, drawTicks: false },
+                                ticks: { callback: v => `${v}%`, color: '#4b5563' },
+                                title: { display: true, text: 'Attendance Percentage', color: '#374151', font: { size: 14, weight: 'bold' } }
+                            }
+                        }
+                    }
+                });
+            }
+        }
+
+        const ctx = document.getElementById('attendanceChart').getContext('2d');
+        
+        siteFilter.addEventListener('change', filterChart);
+        departmentFilter.addEventListener('change', filterChart);
+        monthFilter.addEventListener('change', filterChart);
+        yearFilter.addEventListener('change', filterChart);
+        
+        populateFilters();
+        // Set the default year to 2025
+        yearFilter.value = '2025';
+        filterChart();
+    </script>
+</body>
+</html>
